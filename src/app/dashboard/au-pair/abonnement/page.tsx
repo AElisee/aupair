@@ -136,11 +136,6 @@ function AbonnementContent() {
   const [pendingTransactionId, setPendingTransactionId] = useState<number | string | null>(null);
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  // Avertissement bloquant à valider ("J'ai compris") avant de pouvoir payer
-  const [noticeOpen, setNoticeOpen] = useState(false);
-  const [noticeAcknowledged, setNoticeAcknowledged] = useState(false);
-  // Le pop-up a été ouvert depuis le bouton de paiement : on enchaîne sur le paiement après validation
-  const payAfterNotice = useRef(false);
   const [tab, setTab] = useState<Tab>("current");
   const pollAttempts = useRef(0);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -330,30 +325,6 @@ function AbonnementContent() {
 
   const active = data?.active ?? false;
 
-  // Pop-up affiché dès l'arrivée sur la page tant que l'abonnement n'est pas actif
-  useEffect(() => {
-    if (data && !data.active && !noticeAcknowledged) setNoticeOpen(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data]);
-
-  const handlePayClick = () => {
-    if (noticeAcknowledged) {
-      handlePay();
-      return;
-    }
-    payAfterNotice.current = true;
-    setNoticeOpen(true);
-  };
-
-  const acknowledgeNotice = () => {
-    setNoticeAcknowledged(true);
-    setNoticeOpen(false);
-    if (payAfterNotice.current) {
-      payAfterNotice.current = false;
-      handlePay();
-    }
-  };
-
   const daysLeft = data?.daysLeft ?? 0;
   const expiringSoon = active && daysLeft <= 7;
   const statusColor = !active ? "#D64545" : expiringSoon ? ORANGE : TEAL;
@@ -398,7 +369,7 @@ function AbonnementContent() {
       </button>
     </div>
   ) : (
-    <button type="button" onClick={handlePayClick} disabled={submitting} className={PRIMARY_BUTTON}>
+    <button type="button" onClick={handlePay} disabled={submitting} className={PRIMARY_BUTTON}>
       {submitting ? <Loader2 {...ICON} size={16} className="animate-spin" /> : <Wallet {...ICON} size={16} />}
       {ts.payNow}
     </button>
@@ -428,7 +399,8 @@ function AbonnementContent() {
           </div>
         )}
 
-        <div role="tablist" className="flex gap-1 border-b border-gray-200 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {/* Petits écrans : grille de 2 colonnes (le dernier onglet impair prend toute la largeur) ; à partir de sm : onglets soulignés */}
+        <div role="tablist" className="grid grid-cols-2 gap-2 sm:flex sm:gap-1 sm:border-b sm:border-gray-200">
           {TABS.map((key) => (
             <button
               key={key}
@@ -436,8 +408,10 @@ function AbonnementContent() {
               role="tab"
               aria-selected={tab === key}
               onClick={() => setTab(key)}
-              className={`px-4 py-2 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors ${
-                tab === key ? "border-[#E87722] text-[#E87722]" : "border-transparent text-gray-500 hover:text-[#1A1A2E]"
+              className={`last:odd:col-span-2 rounded-xl border px-3 py-2 text-center text-sm font-medium transition-colors sm:rounded-none sm:border-x-0 sm:border-t-0 sm:border-b-2 sm:-mb-px sm:bg-transparent sm:px-4 sm:whitespace-nowrap ${
+                tab === key
+                  ? "border-[#E87722] bg-[#FFF3E0] text-[#E87722]"
+                  : "border-gray-200 bg-white text-gray-500 hover:text-[#1A1A2E] sm:border-transparent"
               }`}
             >
               {ts.tabs[key]}
@@ -643,31 +617,6 @@ function AbonnementContent() {
                 className="mt-3 w-full rounded-xl border border-gray-200 px-6 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors"
               >
                 {t.subscription.cancelPayment}
-              </button>
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
-      {/* Pop-up bloquant : ni croix, ni Échap, ni clic à l'extérieur — seul "J'ai compris" le ferme */}
-      <Dialog.Root open={noticeOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
-          <Dialog.Content
-            onEscapeKeyDown={(e) => e.preventDefault()}
-            onPointerDownOutside={(e) => e.preventDefault()}
-            onInteractOutside={(e) => e.preventDefault()}
-            className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white p-6 shadow-xl focus:outline-none"
-          >
-            <div className="flex flex-col items-center text-center">
-              <Dialog.Title className="text-lg font-medium text-[#1A1A2E]">{ts.paymentNoticeTitle}</Dialog.Title>
-              <Dialog.Description className="mt-2 text-sm text-gray-600">{ts.paymentNoticeText}</Dialog.Description>
-              <button
-                type="button"
-                onClick={acknowledgeNotice}
-                className={`mt-6 ${PRIMARY_BUTTON}`}
-              >
-                <CreditCard {...ICON} size={16} />
-                {ts.paymentNoticeConfirm}
               </button>
             </div>
           </Dialog.Content>
