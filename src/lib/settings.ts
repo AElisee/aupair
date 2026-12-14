@@ -33,6 +33,8 @@ const DEFAULT_SETTINGS = {
   geniuspayPublicKey: null as string | null,
   geniuspaySecretKey: null as string | null,
   geniuspayWebhookSecret: null as string | null,
+  saspaySecretKey: null as string | null,
+  saspayWebhookSecret: null as string | null,
   paymentProvider: "fedapay" as string,
   instagramUrl: null as string | null,
   tiktokUrl: null as string | null,
@@ -72,6 +74,8 @@ export interface AppSettingsInput {
   geniuspayPublicKey?: string | null;
   geniuspaySecretKey?: string | null;
   geniuspayWebhookSecret?: string | null;
+  saspaySecretKey?: string | null;
+  saspayWebhookSecret?: string | null;
   paymentProvider?: string;
   instagramUrl?: string | null;
   tiktokUrl?: string | null;

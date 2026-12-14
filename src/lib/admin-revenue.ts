@@ -14,7 +14,7 @@ const monthKey = (date: Date) => `${date.getFullYear()}-${date.getMonth()}`;
 
 /**
  * Revenus XOF encaissés (abonnements ACTIVE/EXPIRED) des `count` derniers mois.
- * Total du mois + détail Mobile Money / carte (les méthodes génériques FEDAPAY/GENIUSPAY
+ * Total du mois + détail Mobile Money / carte (les méthodes génériques FEDAPAY/GENIUSPAY/SASPAY
  * ne comptent que dans le total). `month` au format AAAA-MM, mis en forme côté client.
  */
 export function buildRevenueByMonth(subscriptions: RevenueSubscription[], count = REVENUE_MONTHS_RANGE): RevenueMonth[] {

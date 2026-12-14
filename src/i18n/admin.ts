@@ -439,6 +439,7 @@ export const admin = {
       CARD: { fr: "Carte bancaire", en: "Bank card" },
       FEDAPAY: { fr: "FedaPay", en: "FedaPay" },
       GENIUSPAY: { fr: "GeniusPay", en: "GeniusPay" },
+      SASPAY: { fr: "SasPay", en: "SasPay" },
     },
     statuses: {
       ACTIVE: { fr: "Actif", en: "Active" },
@@ -774,12 +775,13 @@ export const admin = {
     },
     providerSectionTitle: { fr: "Agrégateur de paiement", en: "Payment provider" },
     providerSectionHint: {
-      fr: "Un seul agrégateur sert les nouveaux paiements ; l'autre garde ses clés et confirme les paiements déjà initiés.",
-      en: "Only one provider serves new payments; the other keeps its keys and still confirms payments already started.",
+      fr: "Un seul agrégateur sert les nouveaux paiements ; les autres gardent leurs clés et confirment les paiements déjà initiés.",
+      en: "Only one provider serves new payments; the others keep their keys and still confirm payments already started.",
     },
     providerDescriptions: {
       fedapay: { fr: "Mobile Money & cartes bancaires", en: "Mobile Money & bank cards" },
       geniuspay: { fr: "Wave, Orange, MTN, Moov & cartes", en: "Wave, Orange, MTN, Moov & cards" },
+      saspay: { fr: "Mobile Money, Wave & cartes", en: "Mobile Money, Wave & cards" },
     },
     providerActiveBadge: { fr: "Actif", en: "Active" },
     providerStandbyBadge: { fr: "En veille", en: "Standby" },
@@ -793,8 +795,8 @@ export const admin = {
         `All new subscription payments will go through ${name}. Payments already started with ${other} will still be confirmed.`,
     },
     activateNeedsKeys: {
-      fr: "Enregistrez la clé publique et la clé secrète pour pouvoir l'activer.",
-      en: "Save the public key and secret key to be able to enable it.",
+      fr: "Enregistrez ses clés API pour pouvoir l'activer.",
+      en: "Save its API keys to be able to enable it.",
     },
 
     keysTitle: { fr: "Clés API", en: "API keys" },
@@ -834,6 +836,21 @@ export const admin = {
       en: "GeniusPay infers the environment from the keys themselves: pk_sandbox_/sk_sandbox_ for testing, pk_live_/sk_live_ for production.",
     },
     geniuspayEnvironmentUnknown: { fr: "non détecté", en: "not detected" },
+    saspaySecretKey: { fr: "Clé API secrète", en: "Secret API key" },
+    saspaySecretKeyPlaceholder: { fr: "sk_test_... ou sk_live_...", en: "sk_test_... or sk_live_..." },
+    saspayWebhookSecretHint: {
+      fr: "Le « signing secret » du webhook, distinct de la clé API.",
+      en: "The webhook “signing secret”, separate from the API key.",
+    },
+    saspayWebhookSecretPlaceholder: { fr: "Signing secret du webhook", en: "Webhook signing secret" },
+    saspayEnvironmentHint: {
+      fr: "SasPay déduit l'environnement de la clé : sk_test_ pour la sandbox (compte de test séparé), sk_live_ pour la production.",
+      en: "SasPay infers the environment from the key: sk_test_ for the sandbox (separate test account), sk_live_ for production.",
+    },
+    saspayKeysHintEnd: {
+      fr: "→ Développeur → Clés API. Le signing secret du webhook n'est affiché qu'une seule fois, à sa création.",
+      en: "→ Developer → API keys. The webhook signing secret is only shown once, when it is created.",
+    },
     geniuspayKeysHintEnd: {
       fr: "→ Paramètres → API. Le secret de webhook (whsec_…) n'est affiché qu'une seule fois, à la création du webhook.",
       en: "→ Settings → API. The webhook secret (whsec_…) is only shown once, when the webhook is created.",
@@ -856,9 +873,13 @@ export const admin = {
       fr: "Les utilisateurs sont redirigés vers la page de paiement hébergée GeniusPay (Wave, Orange Money, MTN, Moov, cartes).",
       en: "Users are redirected to the GeniusPay hosted payment page (Wave, Orange Money, MTN, Moov, cards).",
     },
+    saspayOperational: {
+      fr: "Les utilisateurs sont redirigés vers la page de paiement hébergée SasPay (Mobile Money, Wave, cartes).",
+      en: "Users are redirected to the SasPay hosted payment page (Mobile Money, Wave, cards).",
+    },
     providerDisabled: {
-      fr: (name: string) => `${name} ne peut pas encaisser tant que la clé publique et la clé secrète ne sont pas enregistrées.`,
-      en: (name: string) => `${name} cannot collect payments until the public key and secret key are saved.`,
+      fr: (name: string) => `${name} ne peut pas encaisser tant que ses clés API ne sont pas enregistrées.`,
+      en: (name: string) => `${name} cannot collect payments until its API keys are saved.`,
     },
     sandboxWarning: {
       fr: "Mode sandbox : aucun paiement réel n'est encaissé.",
@@ -872,6 +893,10 @@ export const admin = {
     fedapayWebhookUrlHint: {
       fr: "Ajoutez cette URL dans votre tableau de bord FedaPay → Webhooks, puis collez la clé de signature générée dans « Clé secrète de webhook ».",
       en: "Add this URL in your FedaPay dashboard → Webhooks, then paste the generated signing key into “Webhook secret key”.",
+    },
+    saspayWebhookUrlHint: {
+      fr: "Dans SasPay → Développeur → Webhooks, créez un webhook avec cette URL (événements transaction.*), puis collez son signing secret dans « Clé secrète de webhook ».",
+      en: "In SasPay → Developer → Webhooks, create a webhook with this URL (transaction.* events), then paste its signing secret into “Webhook secret key”.",
     },
     geniuspayWebhookUrlHint: {
       fr: "Créez un webhook avec cette URL dans GeniusPay (événements payment.*), puis collez le secret whsec_… dans « Clé secrète de webhook ».",

@@ -94,7 +94,7 @@ export default function AdminPaymentMethodsPage() {
                 <h2 className="text-[15px] font-medium text-[#1A1A2E]">{ts.providerSectionTitle}</h2>
                 <p className="text-xs text-gray-500 mt-0.5">{ts.providerSectionHint}</p>
               </div>
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {PROVIDERS.map((provider) => (
                   <ProviderCard
                     key={provider}

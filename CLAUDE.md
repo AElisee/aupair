@@ -15,7 +15,7 @@ AuPair A.EU — Première plateforme mondiale dédiée aux au pairs africains. M
 - **Auth**: NextAuth.js v5 (beta) — Google + Facebook OAuth + credentials, JWT strategy
 - **Hosting**: Vercel
 
-Not yet integrated: Supabase Realtime (messaging), Supabase Storage (photo uploads). Two payment aggregators are integrated and admin-configurable — FedaPay and GeniusPay — with one active at a time, see below.
+Not yet integrated: Supabase Realtime (messaging), Supabase Storage (photo uploads). Three payment aggregators are integrated and admin-configurable — FedaPay, GeniusPay and SasPay — with one active at a time, see below.
 
 ## Commands
 
@@ -205,7 +205,7 @@ See `docs/email-resend.md` for setup, local testing, and production deployment.
 
 ### Payments — active provider switch
 
-`AppSettings.paymentProvider` (`"fedapay" | "geniuspay"`, default `fedapay`) picks the
+`AppSettings.paymentProvider` (`"fedapay" | "geniuspay" | "saspay"`, default `fedapay`) picks the
 aggregator used for **new** payments. The client always calls `POST /api/payments/checkout`,
 which delegates to the active provider's checkout route and returns `{ provider,
 transactionId, checkoutUrl }`; the client then polls `/api/payments/{provider}/verify`.
@@ -213,8 +213,35 @@ The inactive provider's keys stay saved and its verify/webhook routes keep worki
 payments started before a switch still complete. Switching is done from the "Agrégateur
 de paiement" block on `/admin/parametres/paiements` ("Moyens de paiement", one tab per provider; old `/admin/parametres/{fedapay,geniuspay}` URLs redirect there)
 (`src/components/admin/payments/`: `ProviderCard` + generic `ProviderSettingsForm`); `/api/admin/constants` refuses to activate a provider
-whose public + secret keys are missing. Helpers in `src/lib/payments.ts`
+whose required keys are missing (public + secret; SasPay: secret only — per-provider key lists in
+`PROVIDER_KEYS`, `src/components/admin/payments/types.ts`). Helpers in `src/lib/payments.ts`
 (`resolveActiveProvider`, `isProviderConfigured`, `activateSubscriptionForPayment`).
+
+### Payments (SasPay — Mobile Money, Wave, cards)
+
+`saspaySecretKey` (`sk_test_…` / `sk_live_…`) / `saspayWebhookSecret` (the webhook `signing_secret`) on
+`AppSettings`, edited in the SasPay tab of `/admin/parametres/paiements` (the API refuses a key without
+one of those prefixes). Auth `Authorization: Bearer <key>`; the **base URL** picks the environment and is
+derived from the key prefix: `sk_test_` → `https://sandbox-api.saspay.me/api/v1` (separate sandbox
+account), `sk_live_` → `https://api.saspay.me/api/v1` (`src/lib/saspay.ts`, plain `fetch`, accepts both the
+`{ success, data }` envelope and bare objects). Amounts are decimal strings (`"20800.00"`).
+
+- Hosted checkout: `POST /checkout-sessions/` (`expires_at` = +1 h, `return_url` = abonnement page, only
+  followed on success). SasPay does **not** return our `metadata` (not in `/verify/` nor webhooks), so each
+  session is stored in `PaymentCheckout` (`payment_checkouts`: `provider`, `externalId` = session id,
+  `userId`, `status` PENDING|PAID|EXPIRED|CANCELLED, `transactionId`). The client's `transactionId` is the
+  **session id**; ownership is checked against that row.
+- `syncSaspayCheckout()` (`src/lib/saspay-checkout.ts`, shared by verify, webhook and the script):
+  `GET /checkout-sessions/{id}/status/` → `transaction_id` → `GET /payments/{id}/verify/`; only `SUCCESS`
+  delivers. The checkout row is flipped to PAID and the `Subscription` created in one Prisma transaction
+  (`paymentId` = SasPay transaction id). A failed transaction keeps the session pending (the payer can retry
+  on the hosted page); only EXPIRED / CANCELLED sessions are rejected.
+- Webhook `POST /api/webhooks/saspay`: `X-Webhook-Signature` = hex HMAC-SHA256 of
+  `` `${X-Webhook-Timestamp}.${rawBody}` ``, 5 min tolerance. Payload is only a trigger: `transaction.*` →
+  `reconcileSaspayTransaction(data.id)` (linked session, else the ≤ 20 open sessions of the last 48 h);
+  unmatched `transaction.success` → 503 so SasPay retries. Other events → 200.
+- CLI: `npx tsx scripts/saspay.ts check` (key + env via `GET /pricing/my-rates/`), `reconcile [--apply]`,
+  `--prod` for `.env.production`.
 
 ### Payments (GeniusPay — Wave, Orange/MTN/Moov Money, cards)
 

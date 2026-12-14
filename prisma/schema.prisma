@@ -38,6 +38,7 @@ enum PaymentMethod {
   CARD
   FEDAPAY
   GENIUSPAY
+  SASPAY
 }
 
 enum Currency {
@@ -127,6 +128,7 @@ model User {
   profileViewsReceived ProfileView[] @relation("ProfileViewTarget")
   passwordResetTokens  PasswordResetToken[]
   adminEmailsReceived  AdminEmail[]
+  paymentCheckouts     PaymentCheckout[]
 
   @@map("users")
 }
@@ -346,6 +348,30 @@ model Subscription {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("subscriptions")
+}
+
+// Session de paiement hébergée ouverte chez un agrégateur qui ne renvoie pas nos métadonnées
+// (SasPay : ni /verify/ ni les webhooks ne contiennent `metadata`). On garde donc nous-mêmes le lien
+// session → utilisateur ; `transactionId` est rempli dès que la session est associée à une transaction.
+model PaymentCheckout {
+  id            String    @id @default(cuid())
+  provider      String
+  externalId    String    @unique
+  userId        String
+  amount        Float
+  currency      Currency  @default(XOF)
+  // PENDING | PAID | EXPIRED | CANCELLED
+  status        String    @default("PENDING")
+  transactionId String?
+  paidAt        DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([provider, status, createdAt])
+  @@index([transactionId])
+  @@map("payment_checkouts")
 }
 
 // ─── MESSAGERIE ──────────────────────────────────────────────────────────────
@@ -653,8 +679,14 @@ model AppSettings {
   geniuspaySecretKey     String?
   geniuspayWebhookSecret String?
 
-  // Agrégateur utilisé pour les nouveaux paiements : "fedapay" | "geniuspay". L'autre reste configuré
-  // (vérification et webhooks des paiements déjà initiés continuent de fonctionner) et peut être réactivé.
+  // Configuration des paiements SasPay (Mobile Money, Wave, cartes) — éditable par l'admin. Une seule clé
+  // API (Bearer). L'environnement découle de son préfixe : sk_test_ → sandbox-api.saspay.me, sk_live_ →
+  // api.saspay.me (les comptes sandbox et live sont séparés). Le secret de webhook est le `signing_secret`.
+  saspaySecretKey     String?
+  saspayWebhookSecret String?
+
+  // Agrégateur utilisé pour les nouveaux paiements : "fedapay" | "geniuspay" | "saspay". Les autres restent
+  // configurés (vérification et webhooks des paiements déjà initiés continuent de fonctionner).
   paymentProvider String @default("fedapay")
 
   // Réseaux sociaux du footer : une icône n'apparaît que si elle est activée ET a un lien

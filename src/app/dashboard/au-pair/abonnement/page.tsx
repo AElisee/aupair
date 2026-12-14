@@ -16,7 +16,7 @@ import { PageHeader } from "@/components/dashboard/PageHeader";
 import { ICON, ORANGE, TEAL, Panel, PanelHeader, Ring, pct } from "@/components/admin/AdminUI";
 
 type SubscriptionStatus = "ACTIVE" | "EXPIRED" | "CANCELLED" | "REFUNDED";
-type PaymentMethod = "MOBILE_MONEY" | "CARD" | "FEDAPAY" | "GENIUSPAY";
+type PaymentMethod = "MOBILE_MONEY" | "CARD" | "FEDAPAY" | "GENIUSPAY" | "SASPAY";
 type Currency = "EUR" | "XOF" | "USD";
 
 type PaymentRow = {
@@ -132,7 +132,7 @@ function AbonnementContent() {
   const [toastMessage, setToastMessage] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
-  // FedaPay identifie une transaction par un id numérique, GeniusPay par une référence "MTX-…"
+  // FedaPay identifie une transaction par un id numérique, GeniusPay par une référence "MTX-…", SasPay par l'id (UUID) de la session de checkout
   const [pendingTransactionId, setPendingTransactionId] = useState<number | string | null>(null);
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -294,7 +294,7 @@ function AbonnementContent() {
     setError("");
     setSubmitting(true);
     try {
-      // L'API choisit l'agrégateur actif (FedaPay ou GeniusPay) et renvoie `provider` pour le polling.
+      // L'API choisit l'agrégateur actif (FedaPay, GeniusPay ou SasPay) et renvoie `provider` pour le polling.
       const res = await fetch("/api/payments/checkout", { method: "POST" });
       const json = await res.json();
       if (!res.ok) {

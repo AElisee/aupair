@@ -5,6 +5,9 @@ import { getAppSettings } from "@/lib/settings";
 import { resolveActiveProvider } from "@/lib/payments";
 import { POST as fedapayCheckout } from "../fedapay/checkout/route";
 import { POST as geniuspayCheckout } from "../geniuspay/checkout/route";
+import { POST as saspayCheckout } from "../saspay/checkout/route";
+
+const CHECKOUTS = { fedapay: fedapayCheckout, geniuspay: geniuspayCheckout, saspay: saspayCheckout } as const;
 
 /**
  * Point d'entrée unique du paiement d'abonnement : délègue à l'agrégateur actif choisi par l'admin
@@ -27,5 +30,5 @@ export async function POST(req: Request) {
   }
 
   const settings = await getAppSettings();
-  return resolveActiveProvider(settings.paymentProvider) === "geniuspay" ? geniuspayCheckout(req) : fedapayCheckout(req);
+  return CHECKOUTS[resolveActiveProvider(settings.paymentProvider)](req);
 }

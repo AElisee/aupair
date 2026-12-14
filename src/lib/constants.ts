@@ -57,6 +57,7 @@ export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   CARD: "Carte bancaire",
   FEDAPAY: "FedaPay",
   GENIUSPAY: "GeniusPay",
+  SASPAY: "SasPay",
 };
 
 /** Boîte qui reçoit les messages du formulaire /contact (affichée aussi sur la page). */

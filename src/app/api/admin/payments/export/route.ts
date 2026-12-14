@@ -22,7 +22,7 @@ function escapeCsvField(value: string): string {
 }
 
 const STATUSES = ["ACTIVE", "EXPIRED", "CANCELLED", "REFUNDED"] as const;
-const METHODS = ["MOBILE_MONEY", "CARD", "FEDAPAY", "GENIUSPAY"] as const;
+const METHODS = ["MOBILE_MONEY", "CARD", "FEDAPAY", "GENIUSPAY", "SASPAY"] as const;
 
 /** Mêmes filtres que le tableau de /admin/paiements (?q=&status=&method=&from=&to=) */
 function buildWhere(params: URLSearchParams, now: Date): Prisma.SubscriptionWhereInput {

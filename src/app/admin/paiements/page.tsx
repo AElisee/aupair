@@ -18,7 +18,7 @@ type Payment = {
   user: string;
   email: string;
   amount: string;
-  method: "MOBILE_MONEY" | "CARD" | "FEDAPAY" | "GENIUSPAY";
+  method: "MOBILE_MONEY" | "CARD" | "FEDAPAY" | "GENIUSPAY" | "SASPAY";
   status: "ACTIVE" | "EXPIRED" | "CANCELLED" | "REFUNDED";
   date: string;
   expiresAt: string;
@@ -57,7 +57,7 @@ const STATUS_VARIANTS: Record<Payment["status"], "success" | "secondary" | "warn
 };
 
 const STATUSES = Object.keys(STATUS_VARIANTS) as Payment["status"][];
-const METHODS: Payment["method"][] = ["MOBILE_MONEY", "CARD", "FEDAPAY", "GENIUSPAY"];
+const METHODS: Payment["method"][] = ["MOBILE_MONEY", "CARD", "FEDAPAY", "GENIUSPAY", "SASPAY"];
 
 type Period = "all" | "day" | "week" | "month";
 const PERIODS: Period[] = ["all", "day", "week", "month"];

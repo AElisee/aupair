@@ -360,6 +360,7 @@ export const dashboard = {
       CARD: { fr: "Carte bancaire", en: "Bank card" },
       FEDAPAY: { fr: "FedaPay", en: "FedaPay" },
       GENIUSPAY: { fr: "GeniusPay", en: "GeniusPay" },
+      SASPAY: { fr: "SasPay", en: "SasPay" },
     },
     statuses: {
       ACTIVE: { fr: "Actif", en: "Active" },

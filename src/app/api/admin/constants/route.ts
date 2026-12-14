@@ -4,6 +4,7 @@ import { logAdminActivity } from "@/lib/admin-activity";
 import { getAppSettings, updateAppSettings, type AppSettingsInput } from "@/lib/settings";
 import { isPaymentProvider, isProviderConfigured, resolveActiveProvider } from "@/lib/payments";
 import { geniuspayEnvironmentFromKey } from "@/lib/geniuspay";
+import { saspayEnvironmentFromKey, SASPAY_KEY_PATTERN } from "@/lib/saspay";
 
 type Settings = Awaited<ReturnType<typeof getAppSettings>>;
 
@@ -17,6 +18,8 @@ function toPublicSettings(settings: Settings) {
     geniuspayPublicKey,
     geniuspaySecretKey,
     geniuspayWebhookSecret,
+    saspaySecretKey,
+    saspayWebhookSecret,
     ...rest
   } = settings;
   return {
@@ -30,6 +33,9 @@ function toPublicSettings(settings: Settings) {
     geniuspaySecretKeyConfigured: !!geniuspaySecretKey,
     geniuspayWebhookSecretConfigured: !!geniuspayWebhookSecret,
     geniuspayEnvironment: geniuspayEnvironmentFromKey(geniuspayPublicKey),
+    saspaySecretKeyConfigured: !!saspaySecretKey,
+    saspayWebhookSecretConfigured: !!saspayWebhookSecret,
+    saspayEnvironment: saspayEnvironmentFromKey(saspaySecretKey),
   };
 }
 
@@ -197,10 +203,27 @@ export async function PUT(req: Request) {
     }
   }
 
+  for (const key of ["saspaySecretKey", "saspayWebhookSecret"] as const) {
+    if (key in body) {
+      const value = body[key];
+      if (typeof value !== "string") {
+        return NextResponse.json({ error: `Le champ "${key}" doit être une chaîne.` }, { status: 400 });
+      }
+      data[key] = value.trim() === "" ? null : value.trim();
+    }
+  }
+  // Le préfixe choisit l'API (sandbox ou production) : une clé sans préfixe reconnu est refusée
+  if (data.saspaySecretKey && !SASPAY_KEY_PATTERN.test(data.saspaySecretKey)) {
+    return NextResponse.json(
+      { error: "La clé API SasPay doit commencer par sk_test_ (sandbox) ou sk_live_ (production)." },
+      { status: 400 }
+    );
+  }
+
   if ("paymentProvider" in body) {
     const value = body.paymentProvider;
     if (!isPaymentProvider(value)) {
-      return NextResponse.json({ error: `Le champ "paymentProvider" doit être "fedapay" ou "geniuspay".` }, { status: 400 });
+      return NextResponse.json({ error: `Le champ "paymentProvider" doit être "fedapay", "geniuspay" ou "saspay".` }, { status: 400 });
     }
     data.paymentProvider = value;
   }
@@ -227,7 +250,7 @@ export async function PUT(req: Request) {
     const current = await getAppSettings();
     if (!isProviderConfigured(data.paymentProvider, { ...current, ...data })) {
       return NextResponse.json(
-        { error: "Renseignez la clé publique et la clé secrète de cet agrégateur avant de l'activer." },
+        { error: "Renseignez les clés API de cet agrégateur avant de l'activer." },
         { status: 400 }
       );
     }

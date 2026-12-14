@@ -9,7 +9,7 @@ import ConfirmDialog from "@/components/admin/ConfirmDialog";
 import { GREEN, ICON, Panel, PanelHeader, pct } from "@/components/admin/AdminUI";
 import { StatusPill } from "./ProviderCard";
 import {
-  PROVIDER_NAMES, PROVIDER_STYLES, isProviderConfigured, providerEnvironment,
+  PROVIDER_KEYS, PROVIDER_NAMES, PROVIDER_STYLES, isKeyConfigured, isProviderConfigured, providerEnvironment,
   type PaymentProvider, type PaymentSettings,
 } from "./types";
 
@@ -26,6 +26,7 @@ type KeyField = {
 const DASHBOARDS: Record<PaymentProvider, { url: string; label: string }> = {
   fedapay: { url: "https://live.fedapay.com", label: "fedapay.com" },
   geniuspay: { url: "https://geniuspay.ci/dashboard/settings?tab=api", label: "geniuspay.ci" },
+  saspay: { url: "https://app.saspay.me", label: "app.saspay.me" },
 };
 
 const INPUT =
@@ -56,33 +57,55 @@ export default function ProviderSettingsForm({
   const [removeTarget, setRemoveTarget] = useState<KeyField | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const fields: KeyField[] = [
-    {
-      field: `${provider}PublicKey`,
-      label: ts.publicKey,
-      checkLabel: ts.checkPublicKey,
-      configured: isFedapay ? settings.fedapayPublicKeyConfigured : settings.geniuspayPublicKeyConfigured,
-      placeholder: ts.publicKeyPlaceholder,
-      secret: false,
+  const isSaspay = provider === "saspay";
+
+  // Textes propres à chaque agrégateur
+  const texts = {
+    fedapay: {
+      environmentHint: ts.environmentHint,
+      keysHintEnd: ts.fedapayKeysHintEnd,
+      operational: ts.fedapayOperational,
+      webhookUrlHint: ts.fedapayWebhookUrlHint,
+      webhookPlaceholder: ts.webhookSecretPlaceholder,
     },
-    {
-      field: `${provider}SecretKey`,
-      label: ts.secretKey,
+    geniuspay: {
+      environmentHint: ts.geniuspayEnvironmentHint,
+      keysHintEnd: ts.geniuspayKeysHintEnd,
+      operational: ts.geniuspayOperational,
+      webhookUrlHint: ts.geniuspayWebhookUrlHint,
+      webhookPlaceholder: ts.geniuspayWebhookSecretPlaceholder,
+    },
+    saspay: {
+      environmentHint: ts.saspayEnvironmentHint,
+      keysHintEnd: ts.saspayKeysHintEnd,
+      operational: ts.saspayOperational,
+      webhookUrlHint: ts.saspayWebhookUrlHint,
+      webhookPlaceholder: ts.saspayWebhookSecretPlaceholder,
+    },
+  }[provider];
+
+  const fieldDefs: Record<(typeof PROVIDER_KEYS)[PaymentProvider][number], Omit<KeyField, "field" | "configured">> = {
+    PublicKey: { label: ts.publicKey, checkLabel: ts.checkPublicKey, placeholder: ts.publicKeyPlaceholder, secret: false },
+    SecretKey: {
+      label: isSaspay ? ts.saspaySecretKey : ts.secretKey,
       checkLabel: ts.checkSecretKey,
-      configured: isFedapay ? settings.fedapaySecretKeyConfigured : settings.geniuspaySecretKeyConfigured,
-      placeholder: ts.secretKeyPlaceholder,
+      placeholder: isSaspay ? ts.saspaySecretKeyPlaceholder : ts.secretKeyPlaceholder,
       secret: true,
     },
-    {
-      field: `${provider}WebhookSecret`,
+    WebhookSecret: {
       label: ts.webhookSecret,
-      hint: ts.webhookSecretHint,
+      hint: isSaspay ? ts.saspayWebhookSecretHint : ts.webhookSecretHint,
       checkLabel: ts.checkWebhook,
-      configured: isFedapay ? settings.fedapayWebhookSecretConfigured : settings.geniuspayWebhookSecretConfigured,
-      placeholder: isFedapay ? ts.webhookSecretPlaceholder : ts.geniuspayWebhookSecretPlaceholder,
+      placeholder: texts.webhookPlaceholder,
       secret: true,
     },
-  ];
+  };
+
+  const fields: KeyField[] = PROVIDER_KEYS[provider].map((key) => ({
+    ...fieldDefs[key],
+    field: `${provider}${key}`,
+    configured: isKeyConfigured(settings, provider, key),
+  }));
 
   const body: Record<string, unknown> = {};
   for (const { field } of fields) {
@@ -144,7 +167,7 @@ export default function ProviderSettingsForm({
         />
 
         <div className="divide-y divide-gray-200/60">
-          {/* Environnement : choisi pour FedaPay, déduit des clés pour GeniusPay */}
+          {/* Environnement : choisi pour FedaPay, déduit des clés pour GeniusPay et SasPay */}
           <div className="pb-5">
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <p className="text-sm font-medium text-[#1A1A2E] flex items-center gap-2">
@@ -153,7 +176,7 @@ export default function ProviderSettingsForm({
               </p>
               {!isFedapay && env && <StatusPill tone={env === "live" ? "ok" : "warn"}>{envLabel}</StatusPill>}
             </div>
-            <p className="text-xs text-gray-500 mb-3">{isFedapay ? ts.environmentHint : ts.geniuspayEnvironmentHint}</p>
+            <p className="text-xs text-gray-500 mb-3">{texts.environmentHint}</p>
             {isFedapay && (
               <div className="inline-flex p-1 rounded-xl bg-gray-100/80 border border-gray-200/60">
                 {(["sandbox", "live"] as const).map((value) => (
@@ -244,7 +267,7 @@ export default function ProviderSettingsForm({
           >
             {DASHBOARDS[provider].label} <ExternalLink {...ICON} size={12} />
           </a>{" "}
-          {isFedapay ? ts.fedapayKeysHintEnd : ts.geniuspayKeysHintEnd}
+          {texts.keysHintEnd}
         </p>
       </Panel>
 
@@ -285,7 +308,7 @@ export default function ProviderSettingsForm({
           >
             <Info {...ICON} size={16} className="shrink-0 mt-px" />
             <p>
-              {configured ? (isFedapay ? ts.fedapayOperational : ts.geniuspayOperational) : ts.providerDisabled(name)}
+              {configured ? texts.operational : ts.providerDisabled(name)}
               {configured && env === "sandbox" && <span className="block mt-1 font-medium">{ts.sandboxWarning}</span>}
             </p>
           </div>
@@ -310,7 +333,7 @@ export default function ProviderSettingsForm({
               {copied ? <Check {...ICON} size={16} /> : <Copy {...ICON} size={16} />}
             </button>
           </div>
-          <p className="text-xs text-gray-500 mt-3">{isFedapay ? ts.fedapayWebhookUrlHint : ts.geniuspayWebhookUrlHint}</p>
+          <p className="text-xs text-gray-500 mt-3">{texts.webhookUrlHint}</p>
         </Panel>
       </div>
 
