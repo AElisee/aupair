@@ -3,7 +3,6 @@ import AdminLayout from "@/components/layout/AdminLayout";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle, X, Eye, Ban, Trash2, Clock, Loader2, Hourglass, BadgeCheck, UserPlus, RotateCcw, UserX } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import ConfirmDialog from "@/components/admin/ConfirmDialog";
 import { isValidStatusReason, STATUS_REASON_MAX_LENGTH, STATUS_REASON_MIN_LENGTH } from "@/lib/status-reason";
 import { CountryFlag } from "@/components/ui/CountryFlag";
@@ -11,7 +10,7 @@ import { useI18n } from "@/i18n";
 import { Separator } from "@/components/ui/separator";
 import { BLUE, GREEN, INDIGO, ORANGE, PAGE_TITLE, KpiGrid, pct } from "@/components/admin/AdminUI";
 import { useAdminCan } from "@/components/admin/AdminPermissionsContext";
-import { AdminAvatar, AdminDateTime, AdminIconButton, TD, TH } from "@/components/admin/AdminTable";
+import { AdminAvatar, AdminDateTime, clickableRowProps, openAdminProfile, RowActionsMenu, TD, TH, type RowAction } from "@/components/admin/AdminTable";
 import Pagination from "@/components/admin/Pagination";
 
 type PendingProfile = {
@@ -185,17 +184,23 @@ export default function ModerationPage() {
     <Badge variant={p.role === "AU_PAIR" ? "default" : "secondary"}>{p.role === "AU_PAIR" ? c.roleAuPair : c.roleFamily}</Badge>
   );
 
-  const viewLink = (p: PendingProfile) => (
-    <Link
-      href={`/admin/profil/${p.userId}?role=${p.role}`}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-xl transition-colors"
-      title={c.viewProfile}
-    >
-      <Eye className="w-4 h-4" />
-    </Link>
-  );
+  /** Actions du menu ⋯ d'une ligne : en attente → valider / rejeter / supprimer, refusé → valider / remettre en attente */
+  const rowActions = (p: PendingProfile, refusedTab: boolean): RowAction[] => {
+    const actions: RowAction[] = [{ tone: "blue", icon: Eye, label: c.viewProfile, onSelect: () => openAdminProfile(p.userId, p.role) }];
+    if (!canAct) return actions;
+    actions.push({ tone: "green", icon: CheckCircle, label: c.validate, onSelect: () => handleAction(p, "validate") });
+    if (refusedTab) {
+      actions.push({ tone: "gray", icon: RotateCcw, label: m.restore, onSelect: () => handleAction(p, "restore") });
+    } else {
+      actions.push(
+        { tone: "amber", icon: Ban, label: m.reject, onSelect: () => handleAction(p, "reject") },
+        { icon: Trash2, label: c.delete, onSelect: () => handleAction(p, "delete"), danger: true },
+      );
+    }
+    return actions;
+  };
+
+  const rowProps = (p: PendingProfile) => clickableRowProps(() => openAdminProfile(p.userId, p.role), c.viewProfile);
 
   const empty = (title: string, text: string) => (
     <div className="p-12 text-center">
@@ -270,7 +275,7 @@ export default function ModerationPage() {
                     {pendingView.rows.map((p, i) => {
                       const busy = processingId === p.userId;
                       return (
-                        <tr key={p.userId} className="hover:bg-gray-50 transition-colors">
+                        <tr key={p.userId} {...rowProps(p)}>
                           <td className={`${TD} text-xs text-gray-400 tabular-nums`}>{pendingView.offset + i + 1}</td>
                           <td className={TD}>{profileCell(p, p.description)}</td>
                           <td className={TD}>{roleBadge(p)}</td>
@@ -283,24 +288,7 @@ export default function ModerationPage() {
                           <td className={TD}>
                             <AdminDateTime value={p.createdAt} locale={locale} />
                           </td>
-                          <td className={TD}>
-                            <div className="flex items-center justify-end gap-1">
-                              {viewLink(p)}
-                              {canAct && (
-                                <>
-                                  <AdminIconButton title={c.validate} disabled={busy} onClick={() => handleAction(p, "validate")} className="text-green-600 hover:bg-green-50">
-                                    <CheckCircle className="w-4 h-4" />
-                                  </AdminIconButton>
-                                  <AdminIconButton title={m.reject} disabled={busy} onClick={() => handleAction(p, "reject")} className="text-amber-600 hover:bg-amber-50">
-                                    <Ban className="w-4 h-4" />
-                                  </AdminIconButton>
-                                  <AdminIconButton title={c.delete} disabled={busy} onClick={() => handleAction(p, "delete")} className="text-red-500 hover:bg-red-50">
-                                    <Trash2 className="w-4 h-4" />
-                                  </AdminIconButton>
-                                </>
-                              )}
-                            </div>
-                          </td>
+                          <RowActionsMenu label={c.actions} busy={busy} actions={rowActions(p, false)} />
                         </tr>
                       );
                     })}
@@ -339,7 +327,7 @@ export default function ModerationPage() {
                     const busy = processingId === p.userId;
                     const deleted = p.status === "DELETED";
                     return (
-                      <tr key={p.userId} className="hover:bg-gray-50 transition-colors">
+                      <tr key={p.userId} {...rowProps(p)}>
                         <td className={`${TD} text-xs text-gray-400 tabular-nums`}>{refusedView.offset + i + 1}</td>
                         <td className={TD}>{profileCell(p, p.email)}</td>
                         <td className={TD}>{roleBadge(p)}</td>
@@ -364,21 +352,7 @@ export default function ModerationPage() {
                             <span className="text-gray-400 text-xs">—</span>
                           )}
                         </td>
-                        <td className={TD}>
-                          <div className="flex items-center justify-end gap-1">
-                            {viewLink(p)}
-                            {canAct && (
-                              <>
-                                <AdminIconButton title={c.validate} disabled={busy} onClick={() => handleAction(p, "validate")} className="text-green-600 hover:bg-green-50">
-                                  <CheckCircle className="w-4 h-4" />
-                                </AdminIconButton>
-                                <AdminIconButton title={m.restore} disabled={busy} onClick={() => handleAction(p, "restore")} className="text-gray-500 hover:bg-gray-100">
-                                  <RotateCcw className="w-4 h-4" />
-                                </AdminIconButton>
-                              </>
-                            )}
-                          </div>
-                        </td>
+                        <RowActionsMenu label={c.actions} busy={busy} actions={rowActions(p, true)} />
                       </tr>
                     );
                   })}

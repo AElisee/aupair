@@ -382,6 +382,8 @@ export const admin = {
     statusResolved: { fr: "Traité", en: "Handled" },
     markResolved: { fr: "Marquer comme traité", en: "Mark as handled" },
     reopen: { fr: "Rouvrir", en: "Reopen" },
+    viewReported: { fr: "Voir le profil signalé", en: "View reported profile" },
+    viewReporter: { fr: "Voir le profil de l'auteur", en: "View reporter's profile" },
     noReports: { fr: "Aucun signalement en attente.", en: "No pending reports." },
     noReportsFilter: { fr: "Aucun signalement pour ce filtre.", en: "No reports for this filter." },
     kpiOpen: { fr: "Signalements ouverts", en: "Open reports" },

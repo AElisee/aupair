@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import AdminLayout from "@/components/layout/AdminLayout";
 import Pagination from "@/components/admin/Pagination";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +26,7 @@ import { Separator } from "@/components/ui/separator";
 import { GREEN, INDIGO, NAVY, PAGE_TITLE, TEAL, KpiGrid, pct } from "@/components/admin/AdminUI";
 import { SelectField } from "@/components/ui/select-field";
 import { CountryFlag } from "@/components/ui/CountryFlag";
+import { clickableRowProps, openAdminProfile, RowActionsMenu, type RowAction } from "@/components/admin/AdminTable";
 
 type AdminUser = {
   id: string;
@@ -217,6 +217,35 @@ export default function UtilisateursPage() {
     currentPage * PAGE_SIZE,
   );
 
+  /** Actions du menu ⋯ d'une ligne, selon l'onglet, le statut et les droits */
+  const rowActions = (u: AdminUser): RowAction[] => {
+    const actions: RowAction[] = [{ tone: "blue", icon: Eye, label: c.viewProfile, onSelect: () => openAdminProfile(u.id, u.role) }];
+    if (view === "trash") {
+      if (can("users.delete")) {
+        actions.push(
+          { tone: "green", icon: RotateCcw, label: tu.restore, onSelect: () => handleAction(u, "restore") },
+          { icon: Trash2, label: tu.purge, onSelect: () => handleAction(u, "purge"), danger: true },
+        );
+      }
+      return actions;
+    }
+    if (can("users.email")) actions.push({ tone: "blue", icon: Mail, label: tu.sendEmail, onSelect: () => setEmailTarget(u) });
+    if (can("users.suspend")) {
+      if (u.status === "SUSPENDED") {
+        actions.push({ tone: "green", icon: RotateCcw, label: ts.reactivate, onSelect: () => handleAction(u, "unhide") });
+      } else {
+        actions.push(
+          u.status === "HIDDEN"
+            ? { tone: "gray", icon: Eye, label: c.unhide, onSelect: () => handleAction(u, "unhide") }
+            : { tone: "gray", icon: EyeOff, label: c.hide, onSelect: () => handleAction(u, "hide") },
+          { tone: "orange", icon: Ban, label: ts.suspend, onSelect: () => handleAction(u, "suspend") },
+        );
+      }
+    }
+    if (can("users.delete")) actions.push({ icon: Trash2, label: tu.moveToTrash, onSelect: () => handleAction(u, "delete"), danger: true });
+    return actions;
+  };
+
   const statusBadge = (s: string) => {
     if (s === "ACTIVE") return <Badge variant="success">{c.profileStatus.ACTIVE}</Badge>;
     if (s === "SUSPENDED") return <Badge variant="destructive">{c.profileStatus.SUSPENDED}</Badge>;
@@ -364,10 +393,7 @@ export default function UtilisateursPage() {
                 </thead>
                 <tbody className="divide-y divide-gray-200">
                   {paginated.map((u, i) => (
-                    <tr
-                      key={u.id}
-                      className="hover:bg-gray-50 transition-colors"
-                    >
+                    <tr key={u.id} {...clickableRowProps(() => openAdminProfile(u.id, u.role), c.viewProfile)}>
                       <td className="px-5 py-3.5 text-xs text-gray-400 tabular-nums">{(currentPage - 1) * PAGE_SIZE + i + 1}</td>
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
@@ -427,96 +453,7 @@ export default function UtilisateursPage() {
                       <td className="px-5 py-3.5 text-gray-500 text-xs">
                         {new Date(u.createdAt).toLocaleDateString(locale)}
                       </td>
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center justify-end gap-1">
-                          <Link
-                            href={`/admin/profil/${u.id}?role=${u.role}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-xl transition-colors"
-                            title={c.viewProfile}
-                          >
-                            <Eye className="w-4 h-4" />
-                          </Link>
-                          {view === "trash" ? (
-                            can("users.delete") && <>
-                              <button
-                                disabled={processingId === u.id}
-                                onClick={() => handleAction(u, "restore")}
-                                className="p-1.5 text-green-600 hover:bg-green-50 rounded-xl transition-colors disabled:opacity-50"
-                                title={tu.restore}
-                              >
-                                <RotateCcw className="w-4 h-4" />
-                              </button>
-                              <button
-                                disabled={processingId === u.id}
-                                onClick={() => handleAction(u, "purge")}
-                                className="p-1.5 text-red-500 hover:bg-red-50 rounded-xl transition-colors disabled:opacity-50"
-                                title={tu.purge}
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              {can("users.suspend") &&
-                                (u.status === "SUSPENDED" ? (
-                                  <button
-                                    disabled={processingId === u.id}
-                                    onClick={() => handleAction(u, "unhide")}
-                                    className="p-1.5 text-green-600 hover:bg-green-50 rounded-xl transition-colors disabled:opacity-50"
-                                    title={ts.reactivate}
-                                  >
-                                    <RotateCcw className="w-4 h-4" />
-                                  </button>
-                                ) : (
-                                  <button
-                                    disabled={processingId === u.id}
-                                    onClick={() => handleAction(u, "suspend")}
-                                    className="p-1.5 text-orange-600 hover:bg-orange-50 rounded-xl transition-colors disabled:opacity-50"
-                                    title={ts.suspend}
-                                  >
-                                    <Ban className="w-4 h-4" />
-                                  </button>
-                                ))}
-                              {!can("users.suspend") || u.status === "SUSPENDED" ? null : u.status === "HIDDEN" ? (
-                                <button
-                                  disabled={processingId === u.id}
-                                  onClick={() => handleAction(u, "unhide")}
-                                  className="p-1.5 text-gray-400 hover:bg-gray-100 rounded-xl transition-colors disabled:opacity-50"
-                                  title={c.unhide}
-                                >
-                                  <Eye className="w-4 h-4" />
-                                </button>
-                              ) : (
-                                <button
-                                  disabled={processingId === u.id}
-                                  onClick={() => handleAction(u, "hide")}
-                                  className="p-1.5 text-gray-400 hover:bg-gray-100 rounded-xl transition-colors disabled:opacity-50"
-                                  title={c.hide}
-                                >
-                                  <EyeOff className="w-4 h-4" />
-                                </button>
-                              )}
-                              {can("users.email") && <button
-                                onClick={() => setEmailTarget(u)}
-                                className="p-1.5 text-blue-500 hover:bg-blue-50 rounded-xl transition-colors"
-                                title={tu.sendEmail}
-                              >
-                                <Mail className="w-4 h-4" />
-                              </button>}
-                              {can("users.delete") && <button
-                                disabled={processingId === u.id}
-                                onClick={() => handleAction(u, "delete")}
-                                className="p-1.5 text-red-500 hover:bg-red-50 rounded-xl transition-colors disabled:opacity-50"
-                                title={tu.moveToTrash}
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>}
-                            </>
-                          )}
-                        </div>
-                      </td>
+                      <RowActionsMenu label={c.actions} busy={processingId === u.id} actions={rowActions(u)} />
                     </tr>
                   ))}
                 </tbody>

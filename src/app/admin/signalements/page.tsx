@@ -1,14 +1,14 @@
 "use client";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle, Flag, Loader2, RotateCcw, CalendarClock, UserX, CheckCheck } from "lucide-react";
+import { CheckCircle, Flag, Loader2, RotateCcw, CalendarClock, UserX, CheckCheck, Eye, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useI18n } from "@/i18n";
 import { Separator } from "@/components/ui/separator";
 import { BLUE, GREEN, INDIGO, ORANGE, PAGE_TITLE, KpiGrid, pct } from "@/components/admin/AdminUI";
 import { useAdminCan } from "@/components/admin/AdminPermissionsContext";
-import { AdminAvatar, AdminDateTime, AdminIconButton, TD, TH } from "@/components/admin/AdminTable";
+import { AdminAvatar, AdminDateTime, clickableRowProps, openAdminProfile, RowActionsMenu, TD, TH, type RowAction } from "@/components/admin/AdminTable";
 
 type ReportUser = { id: string; name: string; avatar: string | null; role: string } | null;
 
@@ -77,6 +77,37 @@ export default function ReportsPage() {
     { icon: UserX, value: targets, label: r.kpiTargets, caption: r.kpiTargetsCaption, ratio: pct(targets, open.length), color: BLUE },
   ];
 
+  /** Seuls les comptes au pair / famille ont une fiche profil dans le back-office */
+  const hasProfile = (u: ReportUser): u is NonNullable<ReportUser> => !!u && (u.role === "AU_PAIR" || u.role === "FAMILLE");
+
+  /** Actions du menu ⋯ : profils concernés + traiter / rouvrir */
+  const rowActions = (item: Report): RowAction[] => {
+    const actions: RowAction[] = [];
+    const { reported, reporter } = item;
+    if (hasProfile(reported)) {
+      actions.push({ tone: "blue", icon: Eye, label: r.viewReported, onSelect: () => openAdminProfile(reported.id, reported.role) });
+    }
+    if (hasProfile(reporter)) {
+      actions.push({ tone: "indigo", icon: UserRound, label: r.viewReporter, onSelect: () => openAdminProfile(reporter.id, reporter.role) });
+    }
+    if (canResolve) {
+      actions.push(
+        item.isResolved
+          ? { tone: "gray", icon: RotateCcw, label: r.reopen, onSelect: () => handleReport(item.id, "reopen") }
+          : { tone: "green", icon: CheckCircle, label: r.markResolved, onSelect: () => handleReport(item.id, "resolve") },
+      );
+    }
+    return actions;
+  };
+
+  /** Clic sur la ligne → profil signalé (s'il a une fiche) */
+  const rowProps = (item: Report) => {
+    const { reported } = item;
+    return hasProfile(reported)
+      ? clickableRowProps(() => openAdminProfile(reported.id, reported.role), r.viewReported)
+      : { className: "hover:bg-gray-50 transition-colors" };
+  };
+
   const renderUser = (u: ReportUser) => {
     if (!u) return <span className="text-xs text-gray-400">{c.unknownUser}</span>;
     const content = (
@@ -85,8 +116,15 @@ export default function ReportsPage() {
         <span className="text-sm font-medium text-[#1A1A2E] whitespace-nowrap">{u.name}</span>
       </span>
     );
-    return u.role === "AU_PAIR" || u.role === "FAMILLE" ? (
-      <Link href={`/admin/profil/${u.id}?role=${u.role}`} target="_blank" rel="noopener noreferrer" className="hover:underline">
+    // stopPropagation : le lien ne doit pas déclencher aussi le clic de la ligne
+    return hasProfile(u) ? (
+      <Link
+        href={`/admin/profil/${u.id}?role=${u.role}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="hover:underline"
+        onClick={(e) => e.stopPropagation()}
+      >
         {content}
       </Link>
     ) : (
@@ -149,7 +187,7 @@ export default function ReportsPage() {
                   {filtered.map((item, i) => {
                     const busy = processingId === item.id;
                     return (
-                      <tr key={item.id} className="hover:bg-gray-50 transition-colors">
+                      <tr key={item.id} {...rowProps(item)}>
                         <td className={`${TD} text-xs text-gray-400 tabular-nums`}>{i + 1}</td>
                         <td className={TD}>
                           <AdminDateTime value={item.createdAt} locale={locale} />
@@ -176,20 +214,7 @@ export default function ReportsPage() {
                             {item.isResolved ? r.statusResolved : r.statusOpen}
                           </Badge>
                         </td>
-                        <td className={TD}>
-                          <div className="flex items-center justify-end gap-1">
-                            {canResolve &&
-                              (item.isResolved ? (
-                                <AdminIconButton title={r.reopen} disabled={busy} onClick={() => handleReport(item.id, "reopen")} className="text-gray-500 hover:bg-gray-100">
-                                  <RotateCcw className="w-4 h-4" />
-                                </AdminIconButton>
-                              ) : (
-                                <AdminIconButton title={r.markResolved} disabled={busy} onClick={() => handleReport(item.id, "resolve")} className="text-green-600 hover:bg-green-50">
-                                  <CheckCircle className="w-4 h-4" />
-                                </AdminIconButton>
-                              ))}
-                          </div>
-                        </td>
+                        <RowActionsMenu label={c.actions} busy={busy} actions={rowActions(item)} />
                       </tr>
                     );
                   })}
